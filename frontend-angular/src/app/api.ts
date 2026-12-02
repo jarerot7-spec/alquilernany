@@ -10,10 +10,15 @@ export async function authFetch(url: string, options: RequestInit = {}): Promise
     headers.set('Authorization', 'Bearer ' + token);
   }
   const response = await fetch(url, { ...options, headers });
-  if (response.status === 401 || response.status === 403) {
-    ['nanysmart_token', 'alquismart_token', 'nanysmart_usuario_actual', 'alquismart_usuario_actual']
-      .forEach(k => localStorage.removeItem(k));
-    window.location.href = '/login';
-  }
+   if (response.status === 401 || response.status === 403) {
+     console.warn('authFetch: respuesta', response.status, 'en', url, '| token:', !!token);
+   }
+    if (response.status === 401) {
+      ['nanysmart_token', 'alquismart_token', 'nanysmart_usuario_actual', 'alquismart_usuario_actual']
+        .forEach(k => localStorage.removeItem(k));
+      window.location.href = '/login';
+    } else if (response.status >= 400) {
+      console.warn('authFetch:', response.status, url);
+    }
   return response;
 }

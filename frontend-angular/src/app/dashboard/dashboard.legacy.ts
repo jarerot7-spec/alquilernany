@@ -209,8 +209,8 @@ export function iniciarDashboard() {
         });
 
         const hash = scrollTarget || tabName;
-        if (window.location.hash !== `#${hash}`) {
-            history.replaceState(null, "", `#${hash}`);
+        if (window.location.hash !== `#${hash}`){
+            history.replaceState(null, "", `${window.location.pathname}#${hash}`);
         }
 
         if (scrollTarget) {
