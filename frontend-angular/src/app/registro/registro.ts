@@ -70,6 +70,10 @@ export class Registro {
         if (!usuarioGuardado.roles) {
           usuarioGuardado.roles= ['PROPIETARIO', 'INQUILINO'];
         }
+        if (data.token) {
+          localStorage.setItem('nanysmart_token', data.token);
+          localStorage.setItem('alquismart_token', data.token);
+        }
         const usuarios= JSON.parse(
           localStorage.getItem('nanysmart_usuarios') ||
           localStorage.getItem('alquismart_usuarios') || '[]'

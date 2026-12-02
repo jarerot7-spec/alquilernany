@@ -1,6 +1,7 @@
 package com.alquismart.application.service;
 
 import com.alquismart.infrastructure.persistence.entity.ContratoJpaEntity;
+import com.alquismart.infrastructure.persistence.entity.UsuarioJpaEntity;
 import com.alquismart.infrastructure.persistence.repository.ContratoRepository;
 import com.alquismart.infrastructure.persistence.repository.UsuarioRepository;
 import com.alquismart.presentation.dto.ContratoDto;
@@ -39,6 +40,8 @@ public class ContratoService {
         entity.setSolicitudId(dto.solicitudId());
         entity.setPropietarioId(dto.propietarioId());
         entity.setInquilinoId(dto.inquilinoId());
+        entity.setPropietarioNombre(resolveNombre(dto.propietarioNombre(), dto.propietarioId()));
+        entity.setInquilinoNombre(resolveNombre(dto.inquilinoNombre(), dto.inquilinoId()));
         entity.setTituloOferta(dto.tituloOferta());
         entity.setDescripcion(dto.tituloOferta());
         entity.setRentaMensual(dto.rentaMensual());
@@ -52,13 +55,40 @@ public class ContratoService {
             Long usuarioId = Long.parseLong(dto.inquilinoId());
             usuarioRepository.findById(usuarioId).ifPresent(entity::setUsuario);
         } catch (NumberFormatException ignored) {
-            usuarioRepository.findAll().stream().findFirst().ifPresent(entity::setUsuario);
+            usuarioRepository.findByCorreo(dto.inquilinoId()).ifPresent(entity::setUsuario);
         }
-        entity.setContenido(dto.contenido());
+        String contenido = dto.contenido();
+        if (contenido != null) {
+            contenido = contenido
+                    .replaceFirst("(?m)^Propietario:.*$", "Propietario: " + entity.getPropietarioNombre())
+                    .replaceFirst("(?m)^Inquilino:.*$", "Inquilino: " + entity.getInquilinoNombre());
+        }
+        entity.setContenido(contenido);
         return contratoRepository.save(entity);
     }
 
     public Optional<ContratoJpaEntity> obtenerPorSolicitud(String solicitudId) {
         return contratoRepository.findBySolicitudId(solicitudId);
+    }
+
+    private String resolveNombre(String nombre, String idOCorreo) {
+        if (nombre != null && !nombre.isBlank()) {
+            return nombre.trim();
+        }
+        if (idOCorreo == null || idOCorreo.isBlank()) {
+            return "";
+        }
+        Optional<UsuarioJpaEntity> usuario = Optional.empty();
+        try {
+            usuario = usuarioRepository.findById(Long.parseLong(idOCorreo));
+        } catch (NumberFormatException ignored) {
+            usuario = usuarioRepository.findByCorreo(idOCorreo);
+        }
+        if (usuario.isPresent()) {
+            UsuarioJpaEntity encontrado = usuario.get();
+            return (encontrado.getNombre() + " " +
+                    (encontrado.getApellido() == null ? "" : encontrado.getApellido())).trim();
+        }
+        return "";
     }
 }

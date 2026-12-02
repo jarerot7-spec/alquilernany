@@ -42,8 +42,14 @@ public class ContratoJpaEntity {
     @Column(name = "propietario_id")
     private String propietarioId;
 
+    @Column(name = "propietario_nombre")
+    private String propietarioNombre;
+
     @Column(name = "inquilino_id")
     private String inquilinoId;
+
+    @Column(name = "inquilino_nombre")
+    private String inquilinoNombre;
 
     @Column(name = "titulo_oferta")
     private String tituloOferta;
