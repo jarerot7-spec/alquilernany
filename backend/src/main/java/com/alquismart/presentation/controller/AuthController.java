@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/auth")
-@CrossOrigin(origins = "*")
 public class AuthController {
 
     private final AuthService authService;
@@ -34,12 +33,14 @@ public class AuthController {
         );
         Usuario usuario = authService.registrar(command);
         return ResponseEntity.status(201)
-                .body(new AuthResponse("Cuenta creada correctamente.", UsuarioResponse.from(usuario)));
+                .body(new AuthResponse("Cuenta creada correctamente.", UsuarioResponse.from(usuario),
+                        authService.crearToken(usuario)));
     }
 
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@RequestBody LoginRequest request) {
         Usuario usuario = authService.login(new LoginCommand(request.getCorreo(), request.getPassword()));
-        return ResponseEntity.ok(new AuthResponse("Inicio de sesión correcto.", UsuarioResponse.from(usuario)));
+        return ResponseEntity.ok(new AuthResponse("Inicio de sesión correcto.", UsuarioResponse.from(usuario),
+                authService.crearToken(usuario)));
     }
 }

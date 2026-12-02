@@ -33,6 +33,10 @@ export class Login {
         if(!usuario.roles){
           usuario.roles= ['PROPIETARIO', 'INQUILINO'];
         }
+        if (data.token) {
+          localStorage.setItem('nanysmart_token', data.token);
+          localStorage.setItem('alquismart_token', data.token);
+        }
         localStorage.setItem('nanysmart_usuario_actual', JSON.stringify(usuario));
         localStorage.setItem('alquismart_usuario_actual', JSON.stringify(usuario));
 

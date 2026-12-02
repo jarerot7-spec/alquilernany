@@ -10,7 +10,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/ofertas")
-@CrossOrigin(origins = "*")
 public class OfertaController {
 
     private final OfertaService ofertaService;
