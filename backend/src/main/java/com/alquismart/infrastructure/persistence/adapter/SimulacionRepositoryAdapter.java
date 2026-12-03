@@ -1,7 +1,8 @@
 package com.alquismart.infrastructure.persistence.adapter;
 
-import com.alquismart.domain.repository.SimulacionRepositoryPort;
 import com.alquismart.domain.model.Simulacion;
+import com.alquismart.domain.repository.SimulacionRepositoryPort;
+import com.alquismart.domain.vo.CondicionesSimulacion;
 import com.alquismart.infrastructure.persistence.entity.SimulacionJpaEntity;
 import com.alquismart.infrastructure.persistence.repository.SimulacionRepository;
 import org.springframework.stereotype.Repository;
@@ -11,6 +12,7 @@ import java.util.Optional;
 
 @Repository
 public class SimulacionRepositoryAdapter implements SimulacionRepositoryPort {
+
     private final SimulacionRepository repository;
 
     public SimulacionRepositoryAdapter(SimulacionRepository repository) {
@@ -64,25 +66,28 @@ public class SimulacionRepositoryAdapter implements SimulacionRepositoryPort {
         return entity;
     }
 
-    private Simulacion toDomain(SimulacionJpaEntity simulacion) {
-        return Simulacion.builder()
-                .id(simulacion.getId())
-                .solicitudId(simulacion.getSolicitudId())
-                .propietarioId(simulacion.getPropietarioId())
-                .inquilinoId(simulacion.getInquilinoId())
-                .tituloOferta(simulacion.getTituloOferta())
-                .montoGarantia(simulacion.getMontoGarantia())
-                .diasGracia(simulacion.getDiasGracia())
-                .recargoDiario(simulacion.getRecargoDiario())
-                .limiteReparacion(simulacion.getLimiteReparacion())
-                .diasAviso(simulacion.getDiasAviso())
-                .penalidadSalida(simulacion.getPenalidadSalida())
-                .plazoRespuesta(simulacion.getPlazoRespuesta())
-                .viaResolucion(simulacion.getViaResolucion())
-                .estado(simulacion.getEstado())
-                .motivoRechazo(simulacion.getMotivoRechazo())
-                .fechaDefinida(simulacion.getFechaDefinida())
-                .fechaRespuesta(simulacion.getFechaRespuesta())
-                .build();
+    private Simulacion toDomain(SimulacionJpaEntity entity) {
+        CondicionesSimulacion condiciones = CondicionesSimulacion.crear(
+                entity.getMontoGarantia(),
+                entity.getDiasGracia(),
+                entity.getRecargoDiario(),
+                entity.getLimiteReparacion(),
+                entity.getDiasAviso(),
+                entity.getPenalidadSalida(),
+                entity.getPlazoRespuesta(),
+                entity.getViaResolucion()
+        );
+        return Simulacion.reconstruir(
+                entity.getId(),
+                entity.getSolicitudId(),
+                entity.getPropietarioId(),
+                entity.getInquilinoId(),
+                entity.getTituloOferta(),
+                condiciones,
+                entity.getEstado(),
+                entity.getMotivoRechazo(),
+                entity.getFechaDefinida(),
+                entity.getFechaRespuesta()
+        );
     }
 }

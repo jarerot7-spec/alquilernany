@@ -1,11 +1,16 @@
-import { Component, ViewEncapsulation } from '@angular/core';
+import { Component, ViewEncapsulation, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { PublicNavbar } from '../shared/public-navbar';
+import { PublicFooter } from '../shared/public-footer';
+import { AuthService } from '../core/services/auth.service';
 
 @Component({
   selector: 'app-inicio',
-  imports: [RouterLink],
+  imports: [RouterLink, PublicNavbar, PublicFooter],
   templateUrl: './inicio.html',
   styleUrl: '../publico.css',
   encapsulation: ViewEncapsulation.None
 })
-export class Inicio {}
+export class Inicio {
+  protected readonly auth = inject(AuthService);
+}

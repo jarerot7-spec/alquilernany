@@ -1,9 +1,9 @@
 package com.alquismart.presentation.dto;
 
-import lombok.Data;
+import com.alquismart.application.command.LoginCommand;
 
-@Data
-public class LoginRequest {
-    private String correo;
-    private String password;
+public record LoginRequest(String correo, String password) {
+    public LoginCommand toCommand() {
+        return new LoginCommand(correo, password);
+    }
 }

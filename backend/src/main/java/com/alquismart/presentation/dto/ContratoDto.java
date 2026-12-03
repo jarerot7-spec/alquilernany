@@ -1,6 +1,8 @@
 package com.alquismart.presentation.dto;
 
-import com.alquismart.infrastructure.persistence.entity.ContratoJpaEntity;
+import com.alquismart.application.command.GuardarContratoCommand;
+import com.alquismart.domain.model.Contrato;
+
 import java.time.LocalDateTime;
 
 public record ContratoDto(
@@ -16,19 +18,35 @@ public record ContratoDto(
         LocalDateTime fechaAceptacion,
         String contenido
 ) {
-    public static ContratoDto from(ContratoJpaEntity entity) {
+    public GuardarContratoCommand toCommand() {
+        return new GuardarContratoCommand(
+                id,
+                solicitudId,
+                propietarioId,
+                propietarioNombre,
+                inquilinoId,
+                inquilinoNombre,
+                tituloOferta,
+                rentaMensual,
+                estado,
+                fechaAceptacion,
+                contenido
+        );
+    }
+
+    public static ContratoDto from(Contrato contrato) {
         return new ContratoDto(
-                entity.getId(),
-                entity.getSolicitudId(),
-                entity.getPropietarioId(),
-                entity.getPropietarioNombre(),
-                entity.getInquilinoId(),
-                entity.getInquilinoNombre(),
-                entity.getTituloOferta(),
-                entity.getRentaMensual(),
-                entity.getEstado(),
-                entity.getFechaAceptacion(),
-                entity.getContenido()
+                contrato.getId(),
+                contrato.getSolicitudId(),
+                contrato.getPropietarioId(),
+                contrato.getPropietarioNombre(),
+                contrato.getInquilinoId(),
+                contrato.getInquilinoNombre(),
+                contrato.getTituloOferta(),
+                contrato.getRentaMensual(),
+                contrato.getEstado(),
+                contrato.getFechaAceptacion(),
+                contrato.getContenido()
         );
     }
 }

@@ -1,7 +1,7 @@
 package com.alquismart.infrastructure.persistence.adapter;
 
-import com.alquismart.domain.repository.OfertaRepositoryPort;
 import com.alquismart.domain.model.Oferta;
+import com.alquismart.domain.repository.OfertaRepositoryPort;
 import com.alquismart.infrastructure.persistence.entity.OfertaJpaEntity;
 import com.alquismart.infrastructure.persistence.repository.OfertaRepository;
 import org.springframework.stereotype.Repository;
@@ -11,6 +11,7 @@ import java.util.Optional;
 
 @Repository
 public class OfertaRepositoryAdapter implements OfertaRepositoryPort {
+
     private final OfertaRepository repository;
 
     public OfertaRepositoryAdapter(OfertaRepository repository) {
@@ -74,25 +75,25 @@ public class OfertaRepositoryAdapter implements OfertaRepositoryPort {
         return entity;
     }
 
-    private Oferta toDomain(OfertaJpaEntity oferta) {
-        return Oferta.builder()
-                .id(oferta.getId())
-                .propietarioId(oferta.getPropietarioId())
-                .propietarioCorreo(oferta.getPropietarioCorreo())
-                .tipo(oferta.getTipo())
-                .titulo(oferta.getTitulo())
-                .ubicacion(oferta.getUbicacion())
-                .direccion(oferta.getDireccion())
-                .descripcion(oferta.getDescripcion())
-                .precio(oferta.getPrecio())
-                .garantia(oferta.getGarantia())
-                .mantenimiento(oferta.getMantenimiento())
-                .dormitorios(oferta.getDormitorios())
-                .banos(oferta.getBanos())
-                .area(oferta.getArea())
-                .telefono(oferta.getTelefono())
-                .foto(oferta.getFoto())
-                .fechaPublicacion(oferta.getFechaPublicacion())
-                .build();
+    private Oferta toDomain(OfertaJpaEntity entity) {
+        return Oferta.reconstruir(
+                entity.getId(),
+                entity.getPropietarioId(),
+                entity.getPropietarioCorreo(),
+                entity.getTipo(),
+                entity.getTitulo(),
+                entity.getUbicacion(),
+                entity.getDireccion(),
+                entity.getDescripcion(),
+                entity.getPrecio(),
+                entity.getGarantia(),
+                entity.getMantenimiento(),
+                entity.getDormitorios(),
+                entity.getBanos(),
+                entity.getArea(),
+                entity.getTelefono(),
+                entity.getFoto(),
+                entity.getFechaPublicacion()
+        );
     }
 }

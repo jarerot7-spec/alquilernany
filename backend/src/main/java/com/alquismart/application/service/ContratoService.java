@@ -1,94 +1,115 @@
 package com.alquismart.application.service;
 
-import com.alquismart.infrastructure.persistence.entity.ContratoJpaEntity;
-import com.alquismart.infrastructure.persistence.entity.UsuarioJpaEntity;
-import com.alquismart.infrastructure.persistence.repository.ContratoRepository;
-import com.alquismart.infrastructure.persistence.repository.UsuarioRepository;
-import com.alquismart.presentation.dto.ContratoDto;
+import com.alquismart.application.command.GuardarContratoCommand;
+import com.alquismart.domain.event.DomainEvent;
+import com.alquismart.domain.event.DomainEventPublisherPort;
+import com.alquismart.domain.model.Contrato;
+import com.alquismart.domain.model.Usuario;
+import com.alquismart.domain.repository.ContratoRepositoryPort;
+import com.alquismart.domain.repository.UsuarioRepositoryPort;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 @Service
 public class ContratoService {
-    private final ContratoRepository contratoRepository;
-    private final UsuarioRepository usuarioRepository;
 
-    public ContratoService(ContratoRepository contratoRepository, UsuarioRepository usuarioRepository) {
+    private final ContratoRepositoryPort contratoRepository;
+    private final UsuarioRepositoryPort usuarioRepository;
+    private final DomainEventPublisherPort eventPublisher;
+
+    public ContratoService(ContratoRepositoryPort contratoRepository,
+                           UsuarioRepositoryPort usuarioRepository,
+                           DomainEventPublisherPort eventPublisher) {
         this.contratoRepository = contratoRepository;
         this.usuarioRepository = usuarioRepository;
+        this.eventPublisher = eventPublisher;
     }
 
-    public List<ContratoJpaEntity> listarTodas() {
+    public List<Contrato> listarTodas() {
         return contratoRepository.findAll();
     }
 
-    public List<ContratoJpaEntity> listarPorUsuario(String idOcorreo) {
-        var recibidos = contratoRepository.findByPropietarioId(idOcorreo);
-        var enviados = contratoRepository.findByInquilinoId(idOcorreo);
-        recibidos.addAll(enviados.stream()
-                .filter(item -> recibidos.stream().noneMatch(r -> r.getId().equals(item.getId())))
-                .toList());
-        return recibidos;
+    public List<Contrato> listarPorUsuario(String idOcorreo) {
+        List<Contrato> resultado = new ArrayList<>(contratoRepository.findByPropietarioId(idOcorreo));
+        List<Contrato> enviados = contratoRepository.findByInquilinoId(idOcorreo);
+        enviados.stream()
+                .filter(item -> resultado.stream().noneMatch(r -> r.getId().equals(item.getId())))
+                .forEach(resultado::add);
+        return resultado;
     }
 
-    public ContratoJpaEntity crearOActualizar(ContratoDto dto) {
-        ContratoJpaEntity entity = contratoRepository.findBySolicitudId(dto.solicitudId())
-                .orElse(new ContratoJpaEntity());
-        entity.setSolicitudId(dto.solicitudId());
-        entity.setPropietarioId(dto.propietarioId());
-        entity.setInquilinoId(dto.inquilinoId());
-        entity.setPropietarioNombre(resolveNombre(dto.propietarioNombre(), dto.propietarioId()));
-        entity.setInquilinoNombre(resolveNombre(dto.inquilinoNombre(), dto.inquilinoId()));
-        entity.setTituloOferta(dto.tituloOferta());
-        entity.setDescripcion(dto.tituloOferta());
-        entity.setRentaMensual(dto.rentaMensual());
-        entity.setMonto(dto.rentaMensual());
-        entity.setEstado(dto.estado() == null ? "ACEPTADO" : dto.estado());
-        LocalDateTime fechaAceptacion = dto.fechaAceptacion() == null ? LocalDateTime.now() : dto.fechaAceptacion();
-        entity.setFechaAceptacion(fechaAceptacion);
-        entity.setFechaInicio(java.time.LocalDate.now());
-        entity.setFechaFin(java.time.LocalDate.now().plusYears(1));
-        try {
-            Long usuarioId = Long.parseLong(dto.inquilinoId());
-            usuarioRepository.findById(usuarioId).ifPresent(entity::setUsuario);
-        } catch (NumberFormatException ignored) {
-            usuarioRepository.findByCorreo(dto.inquilinoId()).ifPresent(entity::setUsuario);
-        }
-        String contenido = dto.contenido();
-        if (contenido != null) {
-            contenido = contenido
-                    .replaceFirst("(?m)^Propietario:.*$", "Propietario: " + entity.getPropietarioNombre())
-                    .replaceFirst("(?m)^Inquilino:.*$", "Inquilino: " + entity.getInquilinoNombre());
-        }
-        entity.setContenido(contenido);
-        return contratoRepository.save(entity);
+    public Contrato crearOActualizar(GuardarContratoCommand command) {
+        Optional<Usuario> inquilinoOpt = buscarUsuarioPorIdOCorreo(command.inquilinoId());
+        String propietarioNombre = resolverNombre(command.propietarioNombre(), command.propietarioId());
+        String inquilinoNombre = resolverNombre(command.inquilinoNombre(), command.inquilinoId());
+        Long inquilinoUsuarioId = inquilinoOpt.map(Usuario::getId).orElse(null);
+        LocalDateTime ahora = LocalDateTime.now();
+
+        Contrato contrato = contratoRepository.findBySolicitudId(command.solicitudId())
+                .map(existente -> {
+                    existente.actualizarAcuerdo(
+                            command.propietarioId(),
+                            propietarioNombre,
+                            command.inquilinoId(),
+                            inquilinoNombre,
+                            inquilinoUsuarioId,
+                            command.tituloOferta(),
+                            command.rentaMensual(),
+                            command.estado(),
+                            command.fechaAceptacion(),
+                            command.contenido(),
+                            ahora
+                    );
+                    return existente;
+                })
+                .orElseGet(() -> Contrato.celebrar(
+                        command.solicitudId(),
+                        command.propietarioId(),
+                        propietarioNombre,
+                        command.inquilinoId(),
+                        inquilinoNombre,
+                        inquilinoUsuarioId,
+                        command.tituloOferta(),
+                        command.rentaMensual(),
+                        command.estado(),
+                        command.fechaAceptacion(),
+                        command.contenido(),
+                        ahora
+                ));
+
+        List<DomainEvent> eventos = contrato.extraerEventos();
+        Contrato guardado = contratoRepository.save(contrato);
+        eventos.forEach(eventPublisher::publicar);
+        return guardado;
     }
 
-    public Optional<ContratoJpaEntity> obtenerPorSolicitud(String solicitudId) {
+    public Optional<Contrato> obtenerPorSolicitud(String solicitudId) {
         return contratoRepository.findBySolicitudId(solicitudId);
     }
 
-    private String resolveNombre(String nombre, String idOCorreo) {
-        if (nombre != null && !nombre.isBlank()) {
-            return nombre.trim();
+    private String resolverNombre(String nombreExplicito, String idOCorreo) {
+        if (nombreExplicito != null && !nombreExplicito.isBlank()) {
+            return nombreExplicito.trim();
         }
+        return buscarUsuarioPorIdOCorreo(idOCorreo)
+                .map(Usuario::nombreCompleto)
+                .orElse("");
+    }
+
+    private Optional<Usuario> buscarUsuarioPorIdOCorreo(String idOCorreo) {
         if (idOCorreo == null || idOCorreo.isBlank()) {
-            return "";
+            return Optional.empty();
         }
-        Optional<UsuarioJpaEntity> usuario = Optional.empty();
         try {
-            usuario = usuarioRepository.findById(Long.parseLong(idOCorreo));
+            Long id = Long.parseLong(idOCorreo.trim());
+            return usuarioRepository.findById(id);
         } catch (NumberFormatException ignored) {
-            usuario = usuarioRepository.findByCorreo(idOCorreo);
+            return usuarioRepository.findByCorreo(idOCorreo.trim().toLowerCase())
+                    .or(() -> usuarioRepository.findByCorreo(idOCorreo.trim()));
         }
-        if (usuario.isPresent()) {
-            UsuarioJpaEntity encontrado = usuario.get();
-            return (encontrado.getNombre() + " " +
-                    (encontrado.getApellido() == null ? "" : encontrado.getApellido())).trim();
-        }
-        return "";
     }
 }

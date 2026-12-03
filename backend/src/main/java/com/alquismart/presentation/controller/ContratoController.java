@@ -11,6 +11,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/contratos")
 public class ContratoController {
+
     private final ContratoService contratoService;
 
     public ContratoController(ContratoService contratoService) {
@@ -37,7 +38,7 @@ public class ContratoController {
 
     @PostMapping
     public ResponseEntity<ContratoDto> crearOActualizar(@RequestBody ContratoDto contrato) {
-        ContratoDto guardado = ContratoDto.from(contratoService.crearOActualizar(contrato));
+        ContratoDto guardado = ContratoDto.from(contratoService.crearOActualizar(contrato.toCommand()));
         return ResponseEntity.status(HttpStatus.CREATED).body(guardado);
     }
 }

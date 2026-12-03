@@ -114,8 +114,10 @@ a {
     color: var(--white);
 }
 
-.nav-links a[aria-current="page"] {
+.nav-links a[aria-current="page"],
+.nav-links a.active {
     color: var(--neon-green);
+    font-weight: 600;
 }
 
 .nav-buttons {

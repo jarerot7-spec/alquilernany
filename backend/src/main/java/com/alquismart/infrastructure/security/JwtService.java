@@ -1,5 +1,7 @@
 package com.alquismart.infrastructure.security;
 
+import com.alquismart.domain.model.Usuario;
+import com.alquismart.domain.service.TokenProviderPort;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -11,7 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
 @Service
-public class JwtService {
+public class JwtService implements TokenProviderPort {
 
     private final SecretKey key;
     private final long expirationMs;
@@ -23,17 +25,20 @@ public class JwtService {
         this.expirationMs = expirationMs;
     }
 
-    public String generateToken(String correo) {
+    @Override
+    public String generarToken(Usuario usuario) {
         Date now = new Date();
         return Jwts.builder()
-                .subject(correo)
+                .subject(usuario.getCorreoTexto())
+                .claim("rol", usuario.getRolTexto())
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + expirationMs))
                 .signWith(key)
                 .compact();
     }
 
-    public String extractCorreo(String token) {
+    @Override
+    public String extraerCorreo(String token) {
         Claims claims = Jwts.parser()
                 .verifyWith(key)
                 .build()
@@ -42,9 +47,10 @@ public class JwtService {
         return claims.getSubject();
     }
 
-    public boolean isValid(String token) {
+    @Override
+    public boolean esValido(String token) {
         try {
-            extractCorreo(token);
+            extraerCorreo(token);
             return true;
         } catch (RuntimeException exception) {
             return false;
