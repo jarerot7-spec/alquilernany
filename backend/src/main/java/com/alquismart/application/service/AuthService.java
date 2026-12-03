@@ -2,11 +2,13 @@ package com.alquismart.application.service;
 
 import com.alquismart.application.command.LoginCommand;
 import com.alquismart.application.command.RegistrarUsuarioCommand;
+import com.alquismart.domain.exception.ReglaNegocioException;
 import com.alquismart.domain.model.Usuario;
 import com.alquismart.domain.repository.UsuarioRepositoryPort;
-import com.alquismart.infrastructure.security.JwtService;
+import com.alquismart.domain.service.PasswordEncoderPort;
+import com.alquismart.domain.service.TokenProviderPort;
+import com.alquismart.domain.vo.CorreoElectronico;
 import org.springframework.stereotype.Service;
-import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
 
@@ -14,52 +16,70 @@ import java.util.Optional;
 public class AuthService {
 
     private final UsuarioRepositoryPort usuarioRepository;
-    private final PasswordEncoder passwordEncoder;
-    private final JwtService jwtService;
+    private final PasswordEncoderPort passwordEncoder;
+    private final TokenProviderPort tokenProvider;
 
     public AuthService(UsuarioRepositoryPort usuarioRepository,
-                       PasswordEncoder passwordEncoder,
-                       JwtService jwtService) {
+                       PasswordEncoderPort passwordEncoder,
+                       TokenProviderPort tokenProvider) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
-        this.jwtService = jwtService;
+        this.tokenProvider = tokenProvider;
     }
 
     public Usuario registrar(RegistrarUsuarioCommand request) {
-        if (usuarioRepository.existsByCorreo(request.correo())) {
-            throw new IllegalArgumentException("Ya existe una cuenta con este correo.");
+        if (request.password() == null || request.password().isBlank()) {
+            throw new ReglaNegocioException("Nombre, apellido, correo y contraseña son obligatorios.");
+        }
+        CorreoElectronico correo = CorreoElectronico.of(request.correo());
+        if (usuarioRepository.existsByCorreo(correo.valor())) {
+            throw new ReglaNegocioException("Ya existe una cuenta con este correo.");
         }
 
-        Usuario usuario = Usuario.registrar(request.nombre(), request.apellido(), request.dni(),
-                request.correo(), request.telefono(), passwordEncoder.encode(request.password()));
+        Usuario usuario = Usuario.registrar(
+                request.nombre(),
+                request.apellido(),
+                request.dni(),
+                correo.valor(),
+                request.telefono(),
+                passwordEncoder.encode(request.password())
+        );
         return usuarioRepository.save(usuario);
     }
 
     public Usuario login(LoginCommand request) {
-        Optional<Usuario> usuarioOpt = usuarioRepository.findByCorreo(request.correo());
+        if (request.correo() == null || request.correo().isBlank()
+                || request.password() == null || request.password().isBlank()) {
+            throw new ReglaNegocioException("Correo o contraseña incorrectos.");
+        }
+
+        String correoBuscado = request.correo().trim().toLowerCase();
+        Optional<Usuario> usuarioOpt = usuarioRepository.findByCorreo(correoBuscado);
         if (usuarioOpt.isEmpty()) {
-            throw new IllegalArgumentException("Correo o contraseña incorrectos.");
+            usuarioOpt = usuarioRepository.findByCorreo(request.correo().trim());
+        }
+        if (usuarioOpt.isEmpty()) {
+            throw new ReglaNegocioException("Correo o contraseña incorrectos.");
         }
 
         Usuario usuario = usuarioOpt.get();
-        String almacenada = usuario.getPassword();
         boolean valida;
-        if (almacenada != null && almacenada.startsWith("$2")) {
-            valida = passwordEncoder.matches(request.password(), almacenada);
+        if (usuario.tienePasswordHasheado()) {
+            valida = passwordEncoder.matches(request.password(), usuario.getPassword());
         } else {
-            valida = almacenada != null && almacenada.equals(request.password());
+            valida = usuario.getPassword() != null && usuario.getPassword().equals(request.password());
             if (valida) {
-                usuario.setPassword(passwordEncoder.encode(request.password()));
+                usuario.migrarPasswordAHash(passwordEncoder.encode(request.password()));
                 usuario = usuarioRepository.save(usuario);
             }
         }
         if (!valida) {
-            throw new IllegalArgumentException("Correo o contraseña incorrectos.");
+            throw new ReglaNegocioException("Correo o contraseña incorrectos.");
         }
         return usuario;
     }
 
     public String crearToken(Usuario usuario) {
-        return jwtService.generateToken(usuario.getCorreo());
+        return tokenProvider.generarToken(usuario);
     }
 }

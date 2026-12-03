@@ -23,13 +23,25 @@ public record CrearOfertaCommand(
         String foto,
         LocalDateTime fechaPublicacion
 ) {
-    public Oferta toDomain() {
-        return Oferta.builder()
-                .id(id).propietarioId(propietarioId).propietarioCorreo(propietarioCorreo)
-                .tipo(tipo).titulo(titulo).ubicacion(ubicacion).direccion(direccion)
-                .descripcion(descripcion).precio(precio).garantia(garantia).mantenimiento(mantenimiento)
-                .dormitorios(dormitorios).banos(banos).area(area).telefono(telefono)
-                .foto(foto).fechaPublicacion(fechaPublicacion)
-                .build();
+    public Oferta publicarEn(LocalDateTime fechaActual) {
+        return Oferta.publicar(
+                propietarioId,
+                propietarioCorreo,
+                tipo,
+                titulo,
+                ubicacion,
+                direccion,
+                descripcion,
+                precio,
+                garantia,
+                mantenimiento,
+                dormitorios,
+                banos,
+                area,
+                telefono,
+                foto,
+                fechaPublicacion,
+                fechaActual
+        );
     }
 }

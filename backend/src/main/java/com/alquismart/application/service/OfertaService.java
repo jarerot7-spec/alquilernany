@@ -1,8 +1,8 @@
 package com.alquismart.application.service;
 
 import com.alquismart.application.command.CrearOfertaCommand;
-import com.alquismart.domain.repository.OfertaRepositoryPort;
 import com.alquismart.domain.model.Oferta;
+import com.alquismart.domain.repository.OfertaRepositoryPort;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -10,6 +10,7 @@ import java.util.List;
 
 @Service
 public class OfertaService {
+
     private final OfertaRepositoryPort ofertaRepository;
 
     public OfertaService(OfertaRepositoryPort ofertaRepository) {
@@ -25,8 +26,7 @@ public class OfertaService {
     }
 
     public Oferta crear(CrearOfertaCommand command) {
-        Oferta oferta = command.toDomain();
-        oferta.publicarEn(LocalDateTime.now());
+        Oferta oferta = command.publicarEn(LocalDateTime.now());
         return ofertaRepository.save(oferta);
     }
 

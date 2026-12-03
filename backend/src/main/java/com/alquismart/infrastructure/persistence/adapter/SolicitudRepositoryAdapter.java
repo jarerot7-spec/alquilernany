@@ -1,7 +1,7 @@
 package com.alquismart.infrastructure.persistence.adapter;
 
-import com.alquismart.domain.repository.SolicitudRepositoryPort;
 import com.alquismart.domain.model.Solicitud;
+import com.alquismart.domain.repository.SolicitudRepositoryPort;
 import com.alquismart.infrastructure.persistence.entity.SolicitudJpaEntity;
 import com.alquismart.infrastructure.persistence.repository.SolicitudRepository;
 import org.springframework.stereotype.Repository;
@@ -11,6 +11,7 @@ import java.util.Optional;
 
 @Repository
 public class SolicitudRepositoryAdapter implements SolicitudRepositoryPort {
+
     private final SolicitudRepository repository;
 
     public SolicitudRepositoryAdapter(SolicitudRepository repository) {
@@ -74,25 +75,25 @@ public class SolicitudRepositoryAdapter implements SolicitudRepositoryPort {
         return entity;
     }
 
-    private Solicitud toDomain(SolicitudJpaEntity solicitud) {
-        return Solicitud.builder()
-                .id(solicitud.getId())
-                .clientRequestId(solicitud.getClientRequestId())
-                .ofertaId(solicitud.getOfertaId())
-                .propietarioId(solicitud.getPropietarioId())
-                .propietarioCorreo(solicitud.getPropietarioCorreo())
-                .solicitanteId(solicitud.getSolicitanteId())
-                .solicitanteNombre(solicitud.getSolicitanteNombre())
-                .solicitanteCorreo(solicitud.getSolicitanteCorreo())
-                .solicitanteTelefono(solicitud.getSolicitanteTelefono())
-                .tituloOferta(solicitud.getTituloOferta())
-                .precioPublicado(solicitud.getPrecioPublicado())
-                .precioPropuesto(solicitud.getPrecioPropuesto())
-                .garantiaPropuesta(solicitud.getGarantiaPropuesta())
-                .fechaIngreso(solicitud.getFechaIngreso())
-                .mensaje(solicitud.getMensaje())
-                .estado(solicitud.getEstado())
-                .fechaSolicitud(solicitud.getFechaSolicitud())
-                .build();
+    private Solicitud toDomain(SolicitudJpaEntity entity) {
+        return Solicitud.reconstruir(
+                entity.getId(),
+                entity.getClientRequestId(),
+                entity.getOfertaId(),
+                entity.getPropietarioId(),
+                entity.getPropietarioCorreo(),
+                entity.getSolicitanteId(),
+                entity.getSolicitanteNombre(),
+                entity.getSolicitanteCorreo(),
+                entity.getSolicitanteTelefono(),
+                entity.getTituloOferta(),
+                entity.getPrecioPublicado(),
+                entity.getPrecioPropuesto(),
+                entity.getGarantiaPropuesta(),
+                entity.getFechaIngreso(),
+                entity.getMensaje(),
+                entity.getEstado(),
+                entity.getFechaSolicitud()
+        );
     }
 }

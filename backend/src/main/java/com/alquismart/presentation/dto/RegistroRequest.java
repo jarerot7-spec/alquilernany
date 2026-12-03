@@ -1,13 +1,16 @@
 package com.alquismart.presentation.dto;
 
-import lombok.Data;
+import com.alquismart.application.command.RegistrarUsuarioCommand;
 
-@Data
-public class RegistroRequest {
-    private String nombre;
-    private String apellido;
-    private String dni;
-    private String correo;
-    private String telefono;
-    private String password;
+public record RegistroRequest(
+        String nombre,
+        String apellido,
+        String dni,
+        String correo,
+        String telefono,
+        String password
+) {
+    public RegistrarUsuarioCommand toCommand() {
+        return new RegistrarUsuarioCommand(nombre, apellido, dni, correo, telefono, password);
+    }
 }

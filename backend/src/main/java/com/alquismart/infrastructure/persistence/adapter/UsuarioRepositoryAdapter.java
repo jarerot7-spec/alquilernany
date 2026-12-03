@@ -1,7 +1,7 @@
 package com.alquismart.infrastructure.persistence.adapter;
 
-import com.alquismart.domain.repository.UsuarioRepositoryPort;
 import com.alquismart.domain.model.Usuario;
+import com.alquismart.domain.repository.UsuarioRepositoryPort;
 import com.alquismart.infrastructure.persistence.entity.UsuarioJpaEntity;
 import com.alquismart.infrastructure.persistence.repository.UsuarioRepository;
 import org.springframework.stereotype.Repository;
@@ -11,10 +11,16 @@ import java.util.Optional;
 
 @Repository
 public class UsuarioRepositoryAdapter implements UsuarioRepositoryPort {
+
     private final UsuarioRepository repository;
 
     public UsuarioRepositoryAdapter(UsuarioRepository repository) {
         this.repository = repository;
+    }
+
+    @Override
+    public Optional<Usuario> findById(Long id) {
+        return repository.findById(id).map(this::toDomain);
     }
 
     @Override
@@ -44,23 +50,23 @@ public class UsuarioRepositoryAdapter implements UsuarioRepositoryPort {
         entity.setNombre(usuario.getNombre());
         entity.setApellido(usuario.getApellido());
         entity.setDni(usuario.getDni());
-        entity.setCorreo(usuario.getCorreo());
+        entity.setCorreo(usuario.getCorreoTexto());
         entity.setTelefono(usuario.getTelefono());
         entity.setPassword(usuario.getPassword());
-        entity.setRol(usuario.getRol());
+        entity.setRol(usuario.getRolTexto());
         return entity;
     }
 
-    private Usuario toDomain(UsuarioJpaEntity usuario) {
-        return Usuario.builder()
-                .id(usuario.getId())
-                .nombre(usuario.getNombre())
-                .apellido(usuario.getApellido())
-                .dni(usuario.getDni())
-                .correo(usuario.getCorreo())
-                .telefono(usuario.getTelefono())
-                .password(usuario.getPassword())
-                .rol(usuario.getRol())
-                .build();
+    private Usuario toDomain(UsuarioJpaEntity entity) {
+        return Usuario.reconstruir(
+                entity.getId(),
+                entity.getNombre(),
+                entity.getApellido(),
+                entity.getDni(),
+                entity.getCorreo(),
+                entity.getTelefono(),
+                entity.getPassword(),
+                entity.getRol()
+        );
     }
 }

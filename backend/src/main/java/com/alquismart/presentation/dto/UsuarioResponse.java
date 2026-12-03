@@ -17,9 +17,9 @@ public record UsuarioResponse(
                 usuario.getNombre(),
                 usuario.getApellido(),
                 usuario.getDni(),
-                usuario.getCorreo(),
+                usuario.getCorreoTexto(),
                 usuario.getTelefono(),
-                usuario.getRol()
+                usuario.getRolTexto()
         );
     }
 }

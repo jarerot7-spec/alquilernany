@@ -1,8 +1,11 @@
 package com.alquismart.application.service;
 
 import com.alquismart.application.command.CrearSolicitudCommand;
-import com.alquismart.domain.repository.SolicitudRepositoryPort;
+import com.alquismart.domain.event.DomainEvent;
+import com.alquismart.domain.event.DomainEventPublisherPort;
+import com.alquismart.domain.model.EstadoSolicitud;
 import com.alquismart.domain.model.Solicitud;
+import com.alquismart.domain.repository.SolicitudRepositoryPort;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -11,10 +14,14 @@ import java.util.Optional;
 
 @Service
 public class SolicitudService {
-    private final SolicitudRepositoryPort solicitudRepository;
 
-    public SolicitudService(SolicitudRepositoryPort solicitudRepository) {
+    private final SolicitudRepositoryPort solicitudRepository;
+    private final DomainEventPublisherPort eventPublisher;
+
+    public SolicitudService(SolicitudRepositoryPort solicitudRepository,
+                            DomainEventPublisherPort eventPublisher) {
         this.solicitudRepository = solicitudRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     public List<Solicitud> listarTodas() {
@@ -36,18 +43,21 @@ public class SolicitudService {
     }
 
     public Solicitud crear(CrearSolicitudCommand command) {
-        Solicitud solicitud = command.toDomain();
-        solicitud.registrarEn(LocalDateTime.now());
+        Solicitud solicitud = command.registrarEn(LocalDateTime.now());
         return solicitudRepository.save(solicitud);
     }
 
-    public Optional<Solicitud> actualizarEstado(Long id, String estado) {
+    public Optional<Solicitud> actualizarEstado(Long id, String estadoTexto) {
         return solicitudRepository.findById(id).map(solicitud -> {
-            if (estado != null) {
-                solicitud.setEstado(estado);
-                return solicitudRepository.save(solicitud);
+            if (estadoTexto == null || estadoTexto.isBlank()) {
+                return solicitud;
             }
-            return solicitud;
+            EstadoSolicitud nuevoEstado = EstadoSolicitud.desdeTexto(estadoTexto);
+            solicitud.cambiarEstado(nuevoEstado, LocalDateTime.now());
+            List<DomainEvent> eventos = solicitud.extraerEventos();
+            Solicitud guardada = solicitudRepository.save(solicitud);
+            eventos.forEach(eventPublisher::publicar);
+            return guardada;
         });
     }
 }

@@ -1,54 +1,44 @@
 import { Component, inject, signal } from '@angular/core';
-import { API_URL } from '../api';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
-
+import { AuthService } from '../core/services/auth.service';
 
 @Component({
   imports: [FormsModule, RouterLink],
   selector: 'app-login',
   styleUrl: './login.css',
-  templateUrl: './login.html',
+  templateUrl: './login.html'
 })
 export class Login {
-  private http= inject(HttpClient);
-  private router= inject(Router);
+  private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
 
-  correo= '';
-  password= '';
-  mensaje= signal('');
-  tipo= signal('');
+  correo = '';
+  password = '';
+  mensaje = signal('');
+  tipo = signal<'error' | 'success' | ''>('');
+  cargando = signal(false);
 
-  iniciarSesion(){
+  iniciarSesion(): void {
+    if (this.cargando()) return;
     this.mensaje.set('');
     this.tipo.set('');
+    this.cargando.set(true);
 
-    this.http.post<any>(API_URL + '/api/auth/login',{
-      correo: this.correo.trim(),
-      password: this.password
-    }).subscribe({
-      next: (data)=> {
-        const usuario= data.usuario;
-        if(!usuario.roles){
-          usuario.roles= ['PROPIETARIO', 'INQUILINO'];
-        }
-        if (data.token) {
-          localStorage.setItem('nanysmart_token', data.token);
-          localStorage.setItem('alquismart_token', data.token);
-        }
-        localStorage.setItem('nanysmart_usuario_actual', JSON.stringify(usuario));
-        localStorage.setItem('alquismart_usuario_actual', JSON.stringify(usuario));
-
-        this.mensaje.set(data.mensaje || 'Inicio de sesión correcto');
+    this.authService.login(this.correo, this.password).subscribe({
+      next: (data) => {
+        this.cargando.set(false);
+        this.mensaje.set(data.mensaje || 'Inicio de sesión correcto.');
         this.tipo.set('success');
-        setTimeout(() => this.router.navigate(['/dashboard']), 700);
+        setTimeout(() => this.router.navigate(['/dashboard']), 500);
       },
-      error: (err)=>{
+      error: (err: HttpErrorResponse) => {
+        this.cargando.set(false);
         if (err.status === 0) {
-          this.mensaje.set('No se pudo conectar con el backend. Asegúrate de que esté iniciado')
+          this.mensaje.set('No se pudo conectar con el backend. Asegúrate de que esté iniciado.');
         } else {
-          this.mensaje.set(err.error?.error || 'Correo o contraseña incorrectos');
+          this.mensaje.set(err.error?.error || 'Correo o contraseña incorrectos.');
         }
         this.tipo.set('error');
       }

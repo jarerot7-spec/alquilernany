@@ -5,16 +5,16 @@
             <span class="logo-icon">N</span>
             <strong>NanySmart</strong>
         </a>
-        
+
         <div class="info-content">
             <span class="small-title">BIENVENIDO DE NUEVO</span>
             <h1>Todo lo relacionado con tu alquiler, en un solo lugar.</h1>
-            <p>Ingresa a tu cuenta para consultar y gestionar la información de NanySmart.</p>
-        
+            <p>Ingresa a tu cuenta para gestionar ofertas, solicitudes, simulaciones y contratos en NanySmart.</p>
+
             <div class="info-list">
-                <div><span>✓</span>Información organizada</div>
-                <div><span>✓</span>Seguimiento de incidencias</div>
-                <div><span>✓</span>Gestión centralizada</div>
+                <div><span>✓</span>Ofertas y solicitudes en tiempo real</div>
+                <div><span>✓</span>Simulación previa de condiciones</div>
+                <div><span>✓</span>Contratos digitales listos para descargar</div>
             </div>
         </div>
 
@@ -40,22 +40,25 @@
                 <div class="input-group">
                     <label for="correo">Correo electrónico</label>
                     <input type="email" id="correo" name="correo" [(ngModel)]="correo"
-                    placeholder="correo@ejemplo.com" required>
+                           placeholder="correo@ejemplo.com" autocomplete="email" required>
                 </div>
 
                 <div class="input-group">
                     <label for="password">Contraseña</label>
                     <input type="password" id="password" name="password" [(ngModel)]="password"
-                    placeholder="Tu contraseña" required>
+                           placeholder="Tu contraseña" autocomplete="current-password" required>
                 </div>
 
                 <div class="form-message"
-                    [class.error]="tipo() === 'error'"
-                    [class.success]="tipo() === 'success'">
+                     [class.error]="tipo() === 'error'"
+                     [class.success]="tipo() === 'success'"
+                     role="status" aria-live="polite">
                     {{ mensaje() }}
                 </div>
 
-                <button type="submit" class="auth-button">Iniciar sesión</button>
+                <button type="submit" class="auth-button" [disabled]="cargando()">
+                    {{ cargando() ? 'Ingresando...' : 'Iniciar sesión' }}
+                </button>
             </form>
 
             <p class="switch-form">

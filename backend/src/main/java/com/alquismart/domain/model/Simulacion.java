@@ -1,96 +1,197 @@
 package com.alquismart.domain.model;
 
-import lombok.*;
+import com.alquismart.domain.event.SimulacionRespondidaEvent;
+import com.alquismart.domain.exception.ReglaNegocioException;
+import com.alquismart.domain.vo.CondicionesSimulacion;
+import com.alquismart.domain.vo.MontoMonetario;
+
 import java.time.LocalDateTime;
 
-@Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
-public class Simulacion {
+public class Simulacion extends AggregateRoot {
 
-    private Long id;
-
-    private String solicitudId;
-
+    private final Long id;
+    private final String solicitudId;
     private String propietarioId;
-
     private String inquilinoId;
-
     private String tituloOferta;
-
-    /* =========================================
-       CONDICIONES DEFINIDAS POR EL PROPIETARIO
-       (se comparten con el inquilino para simular)
-    ========================================= */
-    private Double montoGarantia;
-
-    private Integer diasGracia;
-
-    private Double recargoDiario;
-
-    private Double limiteReparacion;
-
-    private Integer diasAviso;
-
-    private Double penalidadSalida;
-
-    private Integer plazoRespuesta;
-
-    private String viaResolucion;
-
-    /* =========================================
-       ESTADO DE LA RESPUESTA DEL INQUILINO
-       PENDIENTE / ACEPTADA / RECHAZADA
-    ========================================= */
-    private String estado;
-
+    private CondicionesSimulacion condiciones;
+    private EstadoSimulacion estado;
     private String motivoRechazo;
-
     private LocalDateTime fechaDefinida;
-
     private LocalDateTime fechaRespuesta;
 
-    public void redefinirCondiciones(Simulacion condiciones, LocalDateTime fecha) {
-        propietarioId = condiciones.propietarioId;
-        inquilinoId = condiciones.inquilinoId;
-        tituloOferta = condiciones.tituloOferta;
-        montoGarantia = condiciones.montoGarantia;
-        diasGracia = condiciones.diasGracia;
-        recargoDiario = condiciones.recargoDiario;
-        limiteReparacion = condiciones.limiteReparacion;
-        diasAviso = condiciones.diasAviso;
-        penalidadSalida = condiciones.penalidadSalida;
-        plazoRespuesta = condiciones.plazoRespuesta;
-        viaResolucion = condiciones.viaResolucion;
-        estado = "PENDIENTE";
-        motivoRechazo = null;
-        fechaRespuesta = null;
-        fechaDefinida = fecha;
-    }
-
-    public void iniciarEn(LocalDateTime fecha) {
-        validarSolicitudId();
-        if (estado == null || estado.isBlank()) {
-            estado = "PENDIENTE";
-        }
-        fechaDefinida = fecha;
-    }
-
-    public void validarSolicitudId() {
+    private Simulacion(Long id, String solicitudId, String propietarioId, String inquilinoId,
+                       String tituloOferta, CondicionesSimulacion condiciones, EstadoSimulacion estado,
+                       String motivoRechazo, LocalDateTime fechaDefinida, LocalDateTime fechaRespuesta) {
         if (solicitudId == null || solicitudId.isBlank()) {
-            throw new IllegalArgumentException("solicitudId es obligatorio");
+            throw new ReglaNegocioException("solicitudId es obligatorio.");
         }
+        if (condiciones == null) {
+            throw new ReglaNegocioException("Las condiciones de la simulación son obligatorias.");
+        }
+        this.id = id;
+        this.solicitudId = solicitudId.trim();
+        this.propietarioId = propietarioId;
+        this.inquilinoId = inquilinoId;
+        this.tituloOferta = tituloOferta;
+        this.condiciones = condiciones;
+        this.estado = estado != null ? estado : EstadoSimulacion.PENDIENTE;
+        this.motivoRechazo = motivoRechazo;
+        this.fechaDefinida = fechaDefinida;
+        this.fechaRespuesta = fechaRespuesta;
     }
 
-    public boolean responder(String nuevoEstado, String motivo, LocalDateTime fecha) {
-        if (!"ACEPTADA".equals(nuevoEstado) && !"RECHAZADA".equals(nuevoEstado)) {
-            return false;
+    public static Simulacion iniciar(
+            String solicitudId,
+            String propietarioId,
+            String inquilinoId,
+            String tituloOferta,
+            CondicionesSimulacion condiciones,
+            LocalDateTime fechaDefinida
+    ) {
+        return new Simulacion(
+                null,
+                solicitudId,
+                propietarioId,
+                inquilinoId,
+                tituloOferta,
+                condiciones,
+                EstadoSimulacion.PENDIENTE,
+                null,
+                fechaDefinida,
+                null
+        );
+    }
+
+    public static Simulacion reconstruir(
+            Long id,
+            String solicitudId,
+            String propietarioId,
+            String inquilinoId,
+            String tituloOferta,
+            CondicionesSimulacion condiciones,
+            String estado,
+            String motivoRechazo,
+            LocalDateTime fechaDefinida,
+            LocalDateTime fechaRespuesta
+    ) {
+        return new Simulacion(
+                id,
+                solicitudId,
+                propietarioId,
+                inquilinoId,
+                tituloOferta,
+                condiciones,
+                EstadoSimulacion.desdeTextoODefecto(estado),
+                motivoRechazo,
+                fechaDefinida,
+                fechaRespuesta
+        );
+    }
+
+    public void redefinirCondiciones(
+            String propietarioId,
+            String inquilinoId,
+            String tituloOferta,
+            CondicionesSimulacion nuevasCondiciones,
+            LocalDateTime fecha
+    ) {
+        if (nuevasCondiciones == null) {
+            throw new ReglaNegocioException("Las nuevas condiciones de simulación son obligatorias.");
         }
-        estado = nuevoEstado;
-        motivoRechazo = motivo;
-        fechaRespuesta = fecha;
-        return true;
+        this.propietarioId = propietarioId;
+        this.inquilinoId = inquilinoId;
+        this.tituloOferta = tituloOferta;
+        this.condiciones = nuevasCondiciones;
+        this.estado = EstadoSimulacion.PENDIENTE;
+        this.motivoRechazo = null;
+        this.fechaRespuesta = null;
+        this.fechaDefinida = fecha;
+    }
+
+    public void responder(EstadoSimulacion respuesta, String motivo, LocalDateTime fecha) {
+        if (respuesta != EstadoSimulacion.ACEPTADA && respuesta != EstadoSimulacion.RECHAZADA) {
+            throw new ReglaNegocioException("Solo se puede responder ACEPTADA o RECHAZADA a una simulación.");
+        }
+        this.estado = respuesta;
+        this.motivoRechazo = respuesta == EstadoSimulacion.RECHAZADA ? motivo : null;
+        this.fechaRespuesta = fecha;
+        registrarEvento(new SimulacionRespondidaEvent(solicitudId, respuesta, this.motivoRechazo, fecha));
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getSolicitudId() {
+        return solicitudId;
+    }
+
+    public String getPropietarioId() {
+        return propietarioId;
+    }
+
+    public String getInquilinoId() {
+        return inquilinoId;
+    }
+
+    public String getTituloOferta() {
+        return tituloOferta;
+    }
+
+    public CondicionesSimulacion getCondiciones() {
+        return condiciones;
+    }
+
+    public Double getMontoGarantia() {
+        return MontoMonetario.comoDouble(condiciones.montoGarantia());
+    }
+
+    public Integer getDiasGracia() {
+        return condiciones.diasGracia();
+    }
+
+    public Double getRecargoDiario() {
+        return MontoMonetario.comoDouble(condiciones.recargoDiario());
+    }
+
+    public Double getLimiteReparacion() {
+        return MontoMonetario.comoDouble(condiciones.limiteReparacion());
+    }
+
+    public Integer getDiasAviso() {
+        return condiciones.diasAviso();
+    }
+
+    public Double getPenalidadSalida() {
+        return MontoMonetario.comoDouble(condiciones.penalidadSalida());
+    }
+
+    public Integer getPlazoRespuesta() {
+        return condiciones.plazoRespuesta();
+    }
+
+    public String getViaResolucion() {
+        return condiciones.viaResolucion();
+    }
+
+    public EstadoSimulacion getEstadoEnum() {
+        return estado;
+    }
+
+    public String getEstado() {
+        return estado.name();
+    }
+
+    public String getMotivoRechazo() {
+        return motivoRechazo;
+    }
+
+    public LocalDateTime getFechaDefinida() {
+        return fechaDefinida;
+    }
+
+    public LocalDateTime getFechaRespuesta() {
+        return fechaRespuesta;
     }
 }

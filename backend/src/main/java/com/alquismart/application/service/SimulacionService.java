@@ -1,8 +1,13 @@
 package com.alquismart.application.service;
 
 import com.alquismart.application.command.GuardarSimulacionCommand;
-import com.alquismart.domain.repository.SimulacionRepositoryPort;
+import com.alquismart.domain.event.DomainEvent;
+import com.alquismart.domain.event.DomainEventPublisherPort;
+import com.alquismart.domain.exception.ReglaNegocioException;
+import com.alquismart.domain.model.EstadoSimulacion;
 import com.alquismart.domain.model.Simulacion;
+import com.alquismart.domain.repository.SimulacionRepositoryPort;
+import com.alquismart.domain.vo.CondicionesSimulacion;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -11,10 +16,14 @@ import java.util.Optional;
 
 @Service
 public class SimulacionService {
-    private final SimulacionRepositoryPort simulacionRepository;
 
-    public SimulacionService(SimulacionRepositoryPort simulacionRepository) {
+    private final SimulacionRepositoryPort simulacionRepository;
+    private final DomainEventPublisherPort eventPublisher;
+
+    public SimulacionService(SimulacionRepositoryPort simulacionRepository,
+                             DomainEventPublisherPort eventPublisher) {
         this.simulacionRepository = simulacionRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     public List<Simulacion> listarTodas() {
@@ -22,26 +31,43 @@ public class SimulacionService {
     }
 
     public Simulacion crearOActualizar(GuardarSimulacionCommand command) {
-        Simulacion datos = command.toDomain();
-        datos.validarSolicitudId();
-        Optional<Simulacion> existente = simulacionRepository.findBySolicitudId(datos.getSolicitudId());
-        Simulacion simulacion;
-        if (existente.isPresent()) {
-            simulacion = existente.get();
-            simulacion.redefinirCondiciones(datos, LocalDateTime.now());
-        } else {
-            simulacion = datos;
-            simulacion.setId(null);
-            simulacion.iniciarEn(LocalDateTime.now());
+        if (command.solicitudId() == null || command.solicitudId().isBlank()) {
+            throw new ReglaNegocioException("solicitudId es obligatorio.");
         }
+        CondicionesSimulacion condiciones = command.aCondiciones();
+        LocalDateTime ahora = LocalDateTime.now();
+
+        Simulacion simulacion = simulacionRepository.findBySolicitudId(command.solicitudId().trim())
+                .map(existente -> {
+                    existente.redefinirCondiciones(
+                            command.propietarioId(),
+                            command.inquilinoId(),
+                            command.tituloOferta(),
+                            condiciones,
+                            ahora
+                    );
+                    return existente;
+                })
+                .orElseGet(() -> Simulacion.iniciar(
+                        command.solicitudId(),
+                        command.propietarioId(),
+                        command.inquilinoId(),
+                        command.tituloOferta(),
+                        condiciones,
+                        ahora
+                ));
+
         return simulacionRepository.save(simulacion);
     }
 
-    public Optional<Simulacion> responder(String solicitudId, String estado, String motivoRechazo) {
+    public Optional<Simulacion> responder(String solicitudId, String estadoTexto, String motivoRechazo) {
         return simulacionRepository.findBySolicitudId(solicitudId).map(simulacion -> {
-            return simulacion.responder(estado, motivoRechazo, LocalDateTime.now())
-                    ? simulacionRepository.save(simulacion)
-                    : simulacion;
+            EstadoSimulacion respuesta = EstadoSimulacion.desdeTexto(estadoTexto);
+            simulacion.responder(respuesta, motivoRechazo, LocalDateTime.now());
+            List<DomainEvent> eventos = simulacion.extraerEventos();
+            Simulacion guardada = simulacionRepository.save(simulacion);
+            eventos.forEach(eventPublisher::publicar);
+            return guardada;
         });
     }
 }
