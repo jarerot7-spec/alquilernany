@@ -12,6 +12,12 @@ export class AlquilerApiService {
     return this.http.get<OfertaDto[]>(`${API_URL}/api/ofertas`);
   }
 
+  listarUsuarios(): Observable<{ id: number; nombre: string; apellido: string; correo: string }[]> {
+    return this.http.get<{ id: number; nombre: string; apellido: string; correo: string }[]>(
+      `${API_URL}/api/usuarios`
+    );
+  }
+
   crearOferta(oferta: OfertaDto): Observable<OfertaDto> {
     return this.http.post<OfertaDto>(`${API_URL}/api/ofertas`, oferta);
   }

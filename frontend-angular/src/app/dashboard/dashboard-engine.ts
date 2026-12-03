@@ -202,6 +202,7 @@ export function mountDashboard({ root, auth, api }: DashboardContext): () => voi
   renderSimulationTab();
   void syncOffersFromBackend();
   void syncRequestsFromBackend();
+  void syncUserNamesFromBackend();
   void syncSimulationsFromBackend();
   void syncContractsFromBackend();
 
@@ -363,8 +364,30 @@ export function mountDashboard({ root, auth, api }: DashboardContext): () => voi
     { signal }
   );
 
-  printContractButton?.addEventListener('click', () => window.print(), { signal });
-  printContractTabButton?.addEventListener('click', () => window.print(), { signal });
+  function printElement(el: HTMLElement | null, title: string): void {
+    if (!el || !el.innerText.trim()) return;
+    const win = window.open('', '_blank');
+    if (!win) return;
+    win.document.write(
+      `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title>` +
+        `<style>body{font-family:Arial,sans-serif;margin:32px;line-height:1.6;color:#111}` +
+        `button{display:none}</style></head><body>${el.innerHTML}</body></html>`
+    );
+    win.document.close();
+    win.focus();
+    setTimeout(() => win.print(), 300);
+  }
+
+  printContractButton?.addEventListener(
+    'click',
+    () => printElement(q<HTMLElement>('#acceptedContractPanel'), 'Contrato de alquiler'),
+    { signal }
+  );
+  printContractTabButton?.addEventListener(
+    'click',
+    () => printElement(contractDocument, 'Contrato de alquiler'),
+    { signal }
+  );
   downloadContractTabButton?.addEventListener(
     'click',
     () => {
@@ -581,6 +604,31 @@ export function mountDashboard({ root, auth, api }: DashboardContext): () => voi
     saveOffersLocal(remaining);
     renderUserOffers();
     renderOtherOffers();
+  }
+
+  const userNames = new Map<string, string>();
+
+  async function syncUserNamesFromBackend(): Promise<void> {
+    try {
+      const users = await firstValueFrom(api.listarUsuarios());
+      users.forEach((u) => {
+        const full = [u.nombre, u.apellido].filter(Boolean).join(' ').trim();
+        userNames.set(String(u.id), full);
+        userNames.set(String(u.correo || '').toLowerCase(), full);
+      });
+      renderContractsTab();
+    } catch {
+      // si falla, se usa el texto de respaldo
+    }
+  }
+
+  function ownerNameOf(agreement: SolicitudLocal, offer?: OfertaDto): string {
+    return (
+      String(offer?.propietarioNombre || agreement.propietarioNombre || '').trim() ||
+      userNames.get(String(agreement.propietarioId)) ||
+      userNames.get(String(agreement.propietarioCorreo || '').toLowerCase()) ||
+      ''
+    );
   }
 
   async function syncOffersFromBackend(): Promise<void> {
@@ -1032,7 +1080,7 @@ export function mountDashboard({ root, auth, api }: DashboardContext): () => voi
       },
       propietario: {
         id: String(agreement.propietarioId),
-        nombre: String(offer?.propietarioNombre || agreement.propietarioNombre || '')
+        nombre: ownerNameOf(agreement, offer)
       },
       inquilino: {
         id: String(agreement.solicitanteId),
@@ -1074,7 +1122,7 @@ export function mountDashboard({ root, auth, api }: DashboardContext): () => voi
     if (!simulation.condiciones) return null;
     const c = simulation.condiciones;
     const offer = readOffers().find((item) => String(item.id) === String(agreement.ofertaId));
-    const propietario = String(agreement.propietarioNombre || offer?.propietarioNombre || '').trim();
+    const propietario = ownerNameOf(agreement, offer);
     const inquilino = String(agreement.solicitanteNombre || agreement.inquilinoNombre || '').trim();
     const contenido = [
       'CONTRATO DE ARRENDAMIENTO RESIDENCIAL',
@@ -1170,8 +1218,7 @@ export function mountDashboard({ root, auth, api }: DashboardContext): () => voi
     if (!simulation.condiciones) return;
     const offer = readOffers().find((item) => String(item.id) === String(agreement.ofertaId));
     const c = simulation.condiciones;
-    const ownerName =
-      String(offer?.propietarioNombre || agreement.propietarioNombre || '').trim() || 'Propietario';
+    const ownerName = ownerNameOf(agreement, offer) || 'Propietario';
     const tenantName =
       String(agreement.solicitanteNombre || agreement.inquilinoNombre || '').trim() || 'Inquilino';
     const propertyName = offer?.titulo || agreement.tituloOferta || 'Inmueble';
